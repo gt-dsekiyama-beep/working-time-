@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>勤務時間 指数計算</title>
+</head>
+<body>
+
+<h2>勤務時間計算</h2>
+
+<p>
+勤務開始：
+<input type="time" id="start">
+</p>
+
+<p>
+勤務終了：
+<input type="time" id="end">
+</p>
+
+<p>
+休憩開始：
+<input type="time" id="breakStart">
+</p>
+
+<p>
+休憩終了：
+<input type="time" id="breakEnd">
+</p>
+
+<button id="calcBtn">計算</button>
+
+<h3>結果</h3>
+<ul>
+<li><strong>稼働合計：</strong><span id="total">0</span></li>
+<li>定時稼働：<span id="regular">0</span></li>
+<li>時間外稼働：<span id="overtime">0</span></li>
+<li>深夜稼働：<span id="night">0</span></li>
+<li>休憩：<span id="breakTime">0</span></li>
+</ul>
+
+<script>
+// ---------- 安全に分へ変換 ----------
+function toMinutesSafe(time) {
+    if (!time) return null;
+    const parts = time.split(":");
+    if (parts.length !== 2) return null;
+    return Number(parts[0]) * 60 + Number(parts[1]);
+}
+
+// ---------- 差分（翌日対応） ----------
+function diffMinutes(start, end) {
+    let diff = end - start;
+    if (diff < 0) diff += 1440;
+    return diff;
+}
+
+// ---------- 分 → 時間 ----------
+function toHour(minutes) {
+    return minutes / 60;
+}
+
+// ---------- メイン ----------
+document.getElementById("calcBtn").addEventListener("click", () => {
+
+    const start = toMinutesSafe(document.getElementById("start").value);
+    const end = toMinutesSafe(document.getElementById("end").value);
+
+    if (start === null || end === null) {
+        alert("勤務開始と勤務終了を入力してください");
+        return;
+    }
+
+    const breakStart = toMinutesSafe(document.getElementById("breakStart").value);
+    const breakEnd = toMinutesSafe(document.getElementById("breakEnd").value);
+
+    let breakMinutes = 0;
+    if (breakStart !== null && breakEnd !== null) {
+        breakMinutes = diffMinutes(breakStart, breakEnd);
+    }
+
+    const totalMinutes = diffMinutes(start, end);
+
+    let regular = 0;
+    let overtime = 0;
+    let night = 0;
+
+    for (let i = 0; i < totalMinutes; i += 15) {
+        const current = (start + i) % 1440;
+
+        // ---- 休憩除外 ----
+        if (breakStart !== null && breakEnd !== null) {
+            const inBreak =
+                (breakStart < breakEnd &&
+                    current >= breakStart &&
+                    current < breakEnd) ||
+                (breakStart > breakEnd &&
+                    (current >= breakStart || current < breakEnd));
+            if (inBreak) continue;
+        }
+
+        // ---- 区分 ----
+        if (current >= 480 && current < 1020) {
+            regular += 15;
+        } else if (
+            (current >= 300 && current < 480) ||
+            (current >= 1020 && current < 1320)
+        ) {
+            overtime += 15;
+        } else {
+            night += 15;
+        }
+    }
+
+    const totalWork = regular + overtime + night;
+
+    // ---- 表示 ----
+    document.getElementById("total").textContent = toHour(totalWork);
+    document.getElementById("regular").textContent = toHour(regular);
+    document.getElementById("overtime").textContent = toHour(overtime);
+    document.getElementById("night").textContent = toHour(night);
+    document.getElementById("breakTime").textContent = toHour(breakMinutes);
+});
+</script>
+
+</body>
+</html>
